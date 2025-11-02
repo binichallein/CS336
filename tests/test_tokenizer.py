@@ -254,7 +254,9 @@ def test_overlapping_special_tokens():
     test_string = "Hello, how <|endoftext|><|endoftext|> are you?<|endoftext|>"
 
     ids = tokenizer.encode(test_string)
+    print(ids)
     tokenized_string = [tokenizer.decode([x]) for x in ids]
+    print(tokenized_string)
     # Ensure the double <|endoftext|><|endoftext|> is preserved as a single token
     assert tokenized_string.count("<|endoftext|>") == 1
     assert tokenized_string.count("<|endoftext|><|endoftext|>") == 1

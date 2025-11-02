@@ -119,7 +119,8 @@ class BPETokenizer:
         # key是(token1, token2)，value是合并的优先级(越早合并，优先级越高)
         self.merges = {pair: i for i, pair in enumerate(merges)}
         
-        self.special_tokens = set(special_tokens) if special_tokens else set()
+        # self.special_tokens = set(special_tokens) if special_tokens else set()//unsure order of sp caused by set
+        self.special_tokens = sorted(special_tokens, key=lambda x: (-len(x), x)) if special_tokens else []
         
         # 预编译用于分割特殊令牌的正则表达式
         if self.special_tokens:
