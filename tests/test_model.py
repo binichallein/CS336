@@ -1,4 +1,4 @@
-from einops import rearrange
+from einops import rearrange, einsum
 import numpy
 import torch
 import torch.nn.functional as F

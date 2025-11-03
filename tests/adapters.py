@@ -12,6 +12,12 @@ from torch import Tensor
 from cs336_basics.BPE import train_bpe, BPETokenizer
 from cs336_basics.Linear import Linear
 from cs336_basics.Embedding import Embedding
+from cs336_basics.RMSNorm import RMSNorm
+from cs336_basics.SwiGLU import SwiGLU
+from cs336_basics.RotaryPositionalEmbedding import RotaryPositionalEmbedding
+from cs336_basics.softmax import Softmax
+from cs336_basics.scaled_dot_product_attention import ScaledDotProductAttention
+from cs336_basics.MultiHeadSelfAttention import MultiHeadSelfAttention
 from einops import rearrange, einsum
 
 def run_linear(
@@ -97,7 +103,9 @@ def run_swiglu(
     # swiglu.w1.weight.data = w1_weight
     # swiglu.w2.weight.data = w2_weight
     # swiglu.w3.weight.data = w3_weight
-    raise NotImplementedError
+    swiglu = SwiGLU(d_model=d_model, d_ff=d_ff, w1_weight=w1_weight, w2_weight=w2_weight, w3_weight=w3_weight)
+    output = swiglu.forward(in_features)
+    return output
 
 
 def run_scaled_dot_product_attention(
@@ -118,7 +126,9 @@ def run_scaled_dot_product_attention(
     Returns:
         Float[Tensor, " ... queries d_v"]: Output of SDPA
     """
-    raise NotImplementedError
+    func = ScaledDotProductAttention(Q,K,V,mask)
+    output = func.forward()
+    return output
 
 
 def run_multihead_self_attention(
@@ -152,7 +162,24 @@ def run_multihead_self_attention(
         Float[Tensor, " ... sequence_length d_out"]: Tensor with the output of running your optimized, batched multi-headed attention
         implementation with the given QKV projection weights and input features.
     """
-    raise NotImplementedError
+    # 创建 MultiHeadSelfAttention 实例
+    mha = MultiHeadSelfAttention(
+        d_model=d_model,
+        num_heads=num_heads,
+        use_rope=False,
+        device=in_features.device
+    )
+
+    # 加载提供的权重
+    mha.q_proj.weight.data = q_proj_weight
+    mha.k_proj.weight.data = k_proj_weight
+    mha.v_proj.weight.data = v_proj_weight
+    mha.output_proj.weight.data = o_proj_weight
+
+    # 执行前向传播
+    output = mha.forward(in_features)
+
+    return output
 
 
 def run_multihead_self_attention_with_rope(
@@ -192,7 +219,31 @@ def run_multihead_self_attention_with_rope(
         Float[Tensor, " ... sequence_length d_out"]: Tensor with the output of running your optimized, batched multi-headed attention
         implementation with the given QKV projection weights and input features.
     """
-    raise NotImplementedError
+    # 创建 MultiHeadSelfAttention 实例，启用 RoPE
+    mha = MultiHeadSelfAttention(
+        d_model=d_model,
+        num_heads=num_heads,
+        max_seq_len=max_seq_len,
+        theta=theta,
+        use_rope=True,
+        device=in_features.device
+    )
+
+    # 加载提供的权重
+    mha.q_proj.weight.data = q_proj_weight
+    mha.k_proj.weight.data = k_proj_weight
+    mha.v_proj.weight.data = v_proj_weight
+    mha.output_proj.weight.data = o_proj_weight
+
+    # 如果没有提供 token_positions，创建默认的 [0, 1, 2, ..., seq_len-1]
+    if token_positions is None:
+        seq_len = in_features.shape[-2]
+        token_positions = torch.arange(seq_len, device=in_features.device)
+
+    # 执行前向传播
+    output = mha.forward(in_features, token_positions=token_positions)
+
+    return output
 
 
 def run_rope(
@@ -214,7 +265,18 @@ def run_rope(
     Returns:
         Float[Tensor, " ... sequence_length d_k"]: Tensor with RoPEd input.
     """
-    raise NotImplementedError
+    # 创建 RoPE 实例
+    rope = RotaryPositionalEmbedding(
+        theta=theta,
+        d_k=d_k,
+        max_seq_len=max_seq_len,
+        device=in_query_or_key.device
+    )
+
+    # 应用 RoPE
+    output = rope.forward(in_query_or_key, token_positions)
+
+    return output
 
 
 def run_transformer_block(
@@ -392,7 +454,10 @@ def run_rmsnorm(
         Float[Tensor,"... d_model"]: Tensor of with the same shape as `in_features` with the output of running
         RMSNorm of the `in_features`.
     """
-    raise NotImplementedError
+    rmsnorm = RMSNorm(d_model=d_model, eps=eps)
+    rmsnorm.weight.data = weights
+    output = rmsnorm.forward(in_features)
+    return output
 
 
 def run_silu(in_features: Float[Tensor, " ..."]) -> Float[Tensor, " ..."]:
@@ -445,7 +510,9 @@ def run_softmax(in_features: Float[Tensor, " ..."], dim: int) -> Float[Tensor, "
         Float[Tensor, "..."]: Tensor of with the same shape as `in_features` with the output of
         softmax normalizing the specified `dim`.
     """
-    raise NotImplementedError
+    sft = Softmax()
+    output = sft.forward(in_features, dim)
+    return output
 
 
 def run_cross_entropy(
